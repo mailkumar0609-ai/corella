@@ -15,18 +15,29 @@ export default function FreeTest() {
   const set = (k: keyof Form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
     setF({ ...f, [k]: e.target.value });
 
+  // If the API can't take the request, hand the same details to the visitor's email app so no request is lost.
+  function emailInstead() {
+    const lines = [`Name: ${f.name}`, `Email: ${f.email}`, `Company: ${f.company}`, `Phone: ${f.phone}`, `Agent: ${f.agent_kind}`,
+      `Reach it at: ${f.agent_link}`, `Languages: ${f.languages}`, `What it does: ${f.notes}`];
+    window.location.href = `mailto:hello@corella.live?subject=${encodeURIComponent("Free test request: " + f.company)}&body=${encodeURIComponent(lines.join("\n"))}`;
+    setState("idle");
+    setError("We opened your email app with your details filled in. Press send there to finish.");
+  }
+
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setState("sending"); setError("");
     const body = Object.fromEntries(Object.entries(f).map(([k, v]) => [k, v.trim() || null]));
     try {
       const r = await fetch(`${API}/v1/public/leads`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      if (r.status === 404 || r.status >= 500) { emailInstead(); return; }
       if (!r.ok) {
         const d = await r.json().catch(() => ({}));
         throw new Error(r.status === 422 ? "Check your email address and that name and company are filled in." : d.detail || "Couldn't send. Try again.");
       }
       setState("sent");
     } catch (err) {
+      if (err instanceof TypeError) { emailInstead(); return; }
       setError(err instanceof Error ? err.message : "Couldn't send. Try again.");
       setState("idle");
     }
