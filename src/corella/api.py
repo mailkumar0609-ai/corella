@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session
 from . import __version__, billing, services
 from .auth import Ctx, current_ctx, current_user, get_db, require_owner
 from .config import PLANS, settings
-from .models import Agent, ApiKey, Membership, Organization, Result, Run, User, init_db
+from .models import Agent, ApiKey, Lead, Membership, Organization, Result, Run, User, init_db
 from .personas import PERSONAS
 from .report import render_html
 from .security import UnsafeTarget, check_target_url, encrypt_target
@@ -446,6 +446,40 @@ def unshare_run(run_id: str, ctx: Ctx = Depends(current_ctx), db: Session = Depe
     run = own(db, Run, run_id, ctx.org)
     run.share_token = None
     db.commit()
+
+
+class LeadIn(BaseModel):
+    name: str = Field(min_length=2, max_length=120)
+    email: str = Field(min_length=5, max_length=200, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+    company: str = Field(min_length=2, max_length=200)
+    phone: str | None = Field(default=None, max_length=40)
+    agent_kind: Literal["chat", "voice", "both"] = "chat"
+    agent_link: str | None = Field(default=None, max_length=500)
+    languages: str | None = Field(default=None, max_length=200)
+    notes: str | None = Field(default=None, max_length=2000)
+    website: str | None = None  # honeypot: people never see this field, bots fill it
+
+
+_lead_hits: dict[str, list[float]] = {}
+
+
+@app.post("/v1/public/leads", status_code=201)
+def create_lead(body: LeadIn, request: Request, db: Session = Depends(get_db)):
+    """Free-test request from the website. Public, so it is rate limited and has a honeypot."""
+    import time
+    ip = (request.headers.get("x-forwarded-for") or (request.client.host if request.client else "?")).split(",")[0].strip()
+    t = time.time()
+    hits = [h for h in _lead_hits.get(ip, []) if t - h < 3600]
+    if len(hits) >= 5:
+        raise HTTPException(429, "Too many requests from this network. Email hello@corella.live instead.")
+    _lead_hits[ip] = hits + [t]
+    if body.website:  # bot: pretend it worked
+        return {"ok": True}
+    data = body.model_dump(exclude={"website"})
+    db.add(Lead(**{k: (v.strip() if isinstance(v, str) else v) for k, v in data.items()}))
+    db.commit()
+    log.info("New free-test request from %s (%s)", body.company, body.email)
+    return {"ok": True}
 
 
 @app.get("/v1/public/reports/{token}")

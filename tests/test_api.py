@@ -155,3 +155,15 @@ def test_pack_scenarios_are_well_formed():
         rule_ids = {r["id"] for r in p["rules"]}
         tested = {rid for s in p["scenarios"] for rid in s["rules"]}
         assert tested <= rule_ids and rule_ids <= tested, f"every rule needs a scenario: {rule_ids - tested}"
+
+
+def test_free_test_lead():
+    body = {"name": "Asha Rao", "email": "asha@lendco.in", "company": "LendCo", "agent_kind": "voice",
+            "agent_link": "+91 80 1234 5678", "languages": "Hindi, Kannada"}
+    assert client.post("/v1/public/leads", json=body).status_code == 201
+    assert client.post("/v1/public/leads", json={**body, "email": "not-an-email"}).status_code == 422
+    assert client.post("/v1/public/leads", json={**body, "website": "spam.example"}).json() == {"ok": True}
+    from corella.models import Lead, SessionLocal
+    with SessionLocal() as db:
+        leads = db.query(Lead).all()
+        assert [l.company for l in leads] == ["LendCo"]

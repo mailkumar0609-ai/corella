@@ -111,6 +111,22 @@ class Result(Base):
     run: Mapped[Run] = relationship(back_populates="results")
 
 
+class Lead(Base):
+    """A company that asked for a free test from the website."""
+    __tablename__ = "leads"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_id("lead"))
+    name: Mapped[str] = mapped_column(String(120))
+    email: Mapped[str] = mapped_column(String(200), index=True)
+    company: Mapped[str] = mapped_column(String(200))
+    phone: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    agent_kind: Mapped[str] = mapped_column(String(20), default="chat")
+    agent_link: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    languages: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    status: Mapped[str] = mapped_column(String(20), default="new")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
 _kw = {"connect_args": {"check_same_thread": False}} if settings.database_url.startswith("sqlite") else {"pool_pre_ping": True}
 engine = create_engine(settings.database_url, **_kw)
 SessionLocal = sessionmaker(engine, expire_on_commit=False)

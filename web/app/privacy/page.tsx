@@ -12,6 +12,7 @@ export default function Page() {
         <li><b>Account data:</b> your name if provided, email address, company name, and login records (such as sign-in times and IP address).</li>
         <li><b>Billing data:</b> plan, subscription status and payment references. Card, UPI and bank details are collected and processed by Razorpay. We never see or store them.</li>
         <li><b>Customer Data:</b> the agent descriptions, rules, endpoints, credentials, system prompts, generated test conversations and reports in your workspace. Test conversations are synthetic. Please do not put real customers&apos; personal data into them.</li>
+        <li><b>Free-test requests:</b> the name, work email, company, optional phone number and agent details you send through the free-test form. We use them only to contact you about that test and delete them on request.</li>
         <li><b>Technical data:</b> logs needed to run, debug and secure the Service, such as request times, errors and API usage counts.</li>
       </ul>
 
